@@ -72,8 +72,8 @@
       font-weight: bold;
       box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
     }
-	
-	.therapist-avatar img {
+    
+    .therapist-avatar img {
     width: 120px;
     height: 100px;
     border-radius: 50%;
@@ -443,6 +443,7 @@
     let sessionInputCount = 0;
     let conversationHistory = [];
     let allUsers = [];
+    let isSDKInitialized = false;
 
     const sessionTopics = [
       { title: "Understanding Your Thoughts", focus: "identifying automatic thoughts" },
@@ -477,12 +478,33 @@
     };
 
     async function initApp() {
-      const initResult = await window.dataSdk.init(dataHandler);
-      if (!initResult.isOk) {
-        console.error("Failed to initialize data SDK");
-        return;
+      try {
+        // Check if SDKs are available
+        if (typeof window.dataSdk === 'undefined') {
+          console.warn("Data SDK not available, running in standalone mode");
+          initStandaloneMode();
+          return;
+        }
+        
+        const initResult = await window.dataSdk.init(dataHandler);
+        if (!initResult.isOk) {
+          console.error("Failed to initialize data SDK, running in standalone mode");
+          initStandaloneMode();
+          return;
+        }
+        
+        isSDKInitialized = true;
+        checkUserStatus();
+      } catch (error) {
+        console.error("Error initializing app:", error);
+        initStandaloneMode();
       }
+    }
 
+    function initStandaloneMode() {
+      // Initialize in standalone mode without backend
+      console.log("Initializing in standalone mode");
+      isSDKInitialized = false;
       checkUserStatus();
     }
 
@@ -578,28 +600,45 @@
         isRegistered: true
       };
 
-      const result = await window.dataSdk.create(newUser);
-      
-      btn.disabled = false;
-      btn.textContent = 'Create Account & Continue';
+      if (isSDKInitialized) {
+        const result = await window.dataSdk.create(newUser);
+        
+        btn.disabled = false;
+        btn.textContent = 'Create Account & Continue';
 
-      if (result.isOk) {
-        localStorage.removeItem('guestSessions');
-        setTimeout(() => {
-          const createdUser = allUsers.find(u => u.username === username);
-          if (createdUser) {
-            currentUser = createdUser;
-            conversationHistory = [];
-            sessionInputCount = 0;
-            document.getElementById('registration-screen').classList.add('hidden');
-            document.getElementById('session-screen').classList.remove('hidden');
-            updateSessionDisplay();
-            displayInitialMessage();
-          }
-        }, 100);
+        if (result.isOk) {
+          localStorage.removeItem('guestSessions');
+          setTimeout(() => {
+            const createdUser = allUsers.find(u => u.username === username);
+            if (createdUser) {
+              currentUser = createdUser;
+              conversationHistory = [];
+              sessionInputCount = 0;
+              document.getElementById('registration-screen').classList.add('hidden');
+              document.getElementById('session-screen').classList.remove('hidden');
+              updateSessionDisplay();
+              displayInitialMessage();
+            }
+          }, 100);
+        } else {
+          errorDiv.textContent = 'Failed to create account. Please try again.';
+          errorDiv.classList.remove('hidden');
+        }
       } else {
-        errorDiv.textContent = 'Failed to create account. Please try again.';
-        errorDiv.classList.remove('hidden');
+        // Standalone mode
+        localStorage.setItem('user', JSON.stringify(newUser));
+        currentUser = newUser;
+        conversationHistory = [];
+        sessionInputCount = 0;
+        localStorage.removeItem('guestSessions');
+        
+        btn.disabled = false;
+        btn.textContent = 'Create Account & Continue';
+        
+        document.getElementById('registration-screen').classList.add('hidden');
+        document.getElementById('session-screen').classList.remove('hidden');
+        updateSessionDisplay();
+        displayInitialMessage();
       }
     }
 
@@ -616,7 +655,20 @@
         return;
       }
 
-      const user = allUsers.find(u => u.username === username && u.password === password);
+      let user = null;
+      
+      if (isSDKInitialized) {
+        user = allUsers.find(u => u.username === username && u.password === password);
+      } else {
+        // Standalone mode
+        const savedUser = localStorage.getItem('user');
+        if (savedUser) {
+          const parsedUser = JSON.parse(savedUser);
+          if (parsedUser.username === username && parsedUser.password === password) {
+            user = parsedUser;
+          }
+        }
+      }
       
       if (!user) {
         errorDiv.textContent = 'Invalid username or password';
@@ -639,10 +691,18 @@
       updateSessionDisplay();
       displayInitialMessage();
 
-      const updateResult = await window.dataSdk.update({
-        ...user,
-        lastActive: new Date().toISOString()
-      });
+      if (isSDKInitialized) {
+        await window.dataSdk.update({
+          ...user,
+          lastActive: new Date().toISOString()
+        });
+      } else {
+        // Standalone mode
+        localStorage.setItem('user', JSON.stringify({
+          ...user,
+          lastActive: new Date().toISOString()
+        }));
+      }
     }
 
     function updateSessionDisplay() {
@@ -702,16 +762,28 @@
       sessionInputCount++;
       updateSessionDisplay();
 
-      const response = await generateCBTResponse(input);
-      addMessage('therapist', response);
-      conversationHistory.push({ role: 'therapist', content: response });
+      try {
+        const response = await generateCBTResponse(input);
+        addMessage('therapist', response);
+        conversationHistory.push({ role: 'therapist', content: response });
 
-      if (currentUser.isRegistered) {
-        await window.dataSdk.update({
-          ...currentUser,
-          sessionData: JSON.stringify(conversationHistory),
-          lastActive: new Date().toISOString()
-        });
+        if (currentUser.isRegistered && isSDKInitialized) {
+          await window.dataSdk.update({
+            ...currentUser,
+            sessionData: JSON.stringify(conversationHistory),
+            lastActive: new Date().toISOString()
+          });
+        } else if (currentUser.isRegistered) {
+          // Standalone mode
+          localStorage.setItem('user', JSON.stringify({
+            ...currentUser,
+            sessionData: JSON.stringify(conversationHistory),
+            lastActive: new Date().toISOString()
+          }));
+        }
+      } catch (error) {
+        console.error("Error generating response:", error);
+        addMessage('therapist', "I'm sorry, I'm having trouble responding right now. Could you try rephrasing your message?");
       }
 
       sendBtn.disabled = false;
@@ -838,9 +910,15 @@
           lastActive: new Date().toISOString()
         };
 
-        const result = await window.dataSdk.update(updatedUser);
-        
-        if (result.isOk) {
+        if (isSDKInitialized) {
+          const result = await window.dataSdk.update(updatedUser);
+          
+          if (result.isOk) {
+            currentUser = updatedUser;
+          }
+        } else {
+          // Standalone mode
+          localStorage.setItem('user', JSON.stringify(updatedUser));
           currentUser = updatedUser;
         }
       }
