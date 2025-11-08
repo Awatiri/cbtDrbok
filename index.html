@@ -800,73 +800,159 @@
       
       const lowerInput = userInput.toLowerCase();
       
-      const recentHistory = conversationHistory.slice(-4).map(h => h.content).join(' ').toLowerCase();
+      // Get the last few messages for context
+      const recentHistory = conversationHistory.slice(-6);
       
+      // Extract key information from user input
+      const extractKeyInfo = (text) => {
+        // Extract emotional keywords
+        const emotions = {
+          anxiety: ['anxious', 'anxiety', 'worried', 'worry', 'panic', 'nervous'],
+          depression: ['depressed', 'depression', 'sad', 'hopeless', 'empty', 'numb'],
+          anger: ['angry', 'anger', 'frustrated', 'mad', 'irritated', 'annoyed'],
+          fear: ['afraid', 'scared', 'fear', 'terrified', 'frightened'],
+          shame: ['ashamed', 'embarrassed', 'humiliated', 'guilty'],
+          joy: ['happy', 'excited', 'pleased', 'glad', 'joyful']
+        };
+        
+        // Extract situation keywords
+        const situations = {
+          work: ['work', 'job', 'career', 'boss', 'colleague', 'office', 'unemployment'],
+          family: ['family', 'parent', 'mother', 'father', 'sibling', 'child', 'spouse'],
+          relationship: ['relationship', 'partner', 'boyfriend', 'girlfriend', 'dating', 'breakup'],
+          health: ['health', 'illness', 'pain', 'doctor', 'medication', 'symptom'],
+          finance: ['money', 'financial', 'debt', 'bills', 'income', 'expense'],
+          sleep: ['sleep', 'insomnia', 'tired', 'exhausted', 'restless', 'nightmare']
+        };
+        
+        const result = {
+          emotions: [],
+          situations: [],
+          thoughts: [],
+          behaviors: []
+        };
+        
+        // Check for emotions
+        for (const [emotion, keywords] of Object.entries(emotions)) {
+          for (const keyword of keywords) {
+            if (text.includes(keyword)) {
+              result.emotions.push(emotion);
+              break;
+            }
+          }
+        }
+        
+        // Check for situations
+        for (const [situation, keywords] of Object.entries(situations)) {
+          for (const keyword of keywords) {
+            if (text.includes(keyword)) {
+              result.situations.push(situation);
+              break;
+            }
+          }
+        }
+        
+        // Extract potential thought patterns
+        if (text.includes('always') || text.includes('never')) {
+          result.thoughts.push('all-or-nothing');
+        }
+        if (text.includes('should') || text.includes('must') || text.includes('have to')) {
+          result.thoughts.push('should-statements');
+        }
+        if (text.includes('fail') || text.includes('failure') || text.includes('mistake')) {
+          result.thoughts.push('self-criticism');
+        }
+        
+        return result;
+      };
+      
+      const userInfo = extractKeyInfo(userInput);
+      
+      // Generate a more personalized response based on extracted information
       let response = '';
-
-      if (lowerInput.includes('anxious') || lowerInput.includes('anxiety') || lowerInput.includes('worried') || lowerInput.includes('worry')) {
-        if (recentHistory.includes('anxious') || recentHistory.includes('anxiety')) {
-          response = `I hear that anxiety is really present for you right now. Let's explore what's underneath that feeling. When you notice the anxiety, what specific thoughts come to mind? Sometimes our anxious feelings are connected to predictions we're making about the future. What do you think might happen in this situation?`;
+      
+      // Reference specific parts of what the user said
+      const referenceUserInput = () => {
+        // Extract a short phrase from user input to reference
+        const words = userInput.split(' ');
+        const phrase = words.slice(0, Math.min(5, words.length)).join(' ');
+        return phrase;
+      };
+      
+      const userPhrase = referenceUserInput();
+      
+      // Check for specific emotions
+      if (userInfo.emotions.includes('anxiety')) {
+        if (userInfo.situations.includes('work')) {
+          response = `I hear that you're feeling anxious about work. When you mentioned "${userPhrase}", it sounds like this is causing you significant distress. Anxiety at work can be particularly challenging because it affects both your professional and personal life. What specific work situations trigger this anxiety for you? And what thoughts go through your mind when you're in those situations?`;
+        } else if (userInfo.situations.includes('relationship')) {
+          response = `Thank you for sharing that you're feeling anxious in your relationship. When you mentioned "${userPhrase}", I can sense how much this is affecting you. Relationship anxiety often stems from fears about the future or the stability of the connection. What specific aspects of your relationship are causing this anxiety? And what do you find yourself worrying might happen?`;
         } else {
-          response = `Thank you for sharing that you're feeling anxious. Anxiety often shows up when our mind is trying to protect us from perceived threats. Can you describe what the anxiety feels like in your body? And what thoughts are accompanying that physical sensation?`;
+          response = `I hear that you're feeling anxious. When you mentioned "${userPhrase}", I can tell this is weighing on you. Anxiety often shows up when our mind is trying to protect us from perceived threats. Can you describe what the anxiety feels like in your body? And what thoughts are accompanying that physical sensation?`;
         }
       }
-      else if (lowerInput.includes('depressed') || lowerInput.includes('depression') || lowerInput.includes('sad') || lowerInput.includes('hopeless')) {
-        if (recentHistory.includes('depressed') || recentHistory.includes('sad')) {
-          response = `I can sense the weight of what you're carrying. Depression can make everything feel harder. You mentioned feeling this way - have you noticed any activities or moments, even small ones, where the heaviness lifts slightly? Sometimes identifying these moments can help us understand what might support you.`;
+      else if (userInfo.emotions.includes('depression')) {
+        if (userInfo.situations.includes('family')) {
+          response = `I can sense the weight of what you're carrying regarding your family situation. When you mentioned "${userPhrase}", it sounds like you're feeling quite down about this. Depression can make family dynamics feel even more challenging. What specific family interactions are most difficult for you right now? And how do these situations affect your energy and motivation?`;
         } else {
-          response = `I appreciate you trusting me with these difficult feelings. Depression affects how we see ourselves, our world, and our future. When you're feeling this way, what thoughts do you notice about yourself? Are there any patterns in when these feelings are strongest?`;
+          response = `I appreciate you trusting me with these difficult feelings. When you mentioned "${userPhrase}", I can hear how much you're struggling. Depression affects how we see ourselves, our world, and our future. When you're feeling this way, what thoughts do you notice about yourself? Are there any patterns in when these feelings are strongest?`;
         }
       }
-      else if (lowerInput.includes('angry') || lowerInput.includes('anger') || lowerInput.includes('frustrated') || lowerInput.includes('mad')) {
-        response = `Anger is a valid emotion, and it often signals that something important to us feels threatened or violated. What do you think triggered this anger? Beneath anger, there's often another feeling - perhaps hurt, fear, or disappointment. Does any of that resonate with what you're experiencing?`;
+      else if (userInfo.emotions.includes('anger')) {
+        if (userInfo.situations.includes('work')) {
+          response = `I can hear your frustration about the work situation you described when you mentioned "${userPhrase}". Anger at work can be particularly complex because we often feel we can't fully express it. What specifically about this work situation triggered your anger? And how do you typically handle these feelings when they come up during your workday?`;
+        } else {
+          response = `Thank you for sharing that you're feeling angry. When you mentioned "${userPhrase}", I can hear the intensity of your emotions. Anger is a valid emotion, and it often signals that something important to us feels threatened or violated. What do you think triggered this anger? Beneath anger, there's often another feeling - perhaps hurt, fear, or disappointment. Does any of that resonate with what you're experiencing?`;
+        }
       }
-      else if (lowerInput.includes('relationship') || lowerInput.includes('partner') || lowerInput.includes('spouse') || lowerInput.includes('friend')) {
-        response = `Relationships can be complex and challenging. It sounds like this relationship is important to you. What specifically about this situation is most difficult for you? And how do you typically respond when these challenges come up? Understanding your patterns can help us identify where change might be possible.`;
+      else if (userInfo.situations.includes('sleep')) {
+        response = `Thank you for sharing about your sleep difficulties. When you mentioned "${userPhrase}", it sounds like this is really affecting your wellbeing. Sleep problems can create a difficult cycle - poor sleep affects mood, and mood affects sleep. When you're lying awake, what thoughts tend to occupy your mind? Also, let's think about your evening routine - what does the hour before bed typically look like for you?`;
       }
-      else if (lowerInput.includes('work') || lowerInput.includes('job') || lowerInput.includes('career') || lowerInput.includes('boss')) {
-        response = `Work-related stress can significantly impact our wellbeing. What aspects of this work situation feel most overwhelming to you? Sometimes we have thoughts about work that increase our stress - thoughts like "I must be perfect" or "I can't handle this." Do any thoughts like that sound familiar?`;
+      else if (userInfo.situations.includes('work')) {
+        response = `Work-related stress can significantly impact our wellbeing. When you mentioned "${userPhrase}", I can hear how challenging this situation is for you. What aspects of this work situation feel most overwhelming to you? Sometimes we have thoughts about work that increase our stress - thoughts like "I must be perfect" or "I can't handle this." Do any thoughts like that sound familiar?`;
       }
-      else if (lowerInput.includes('sleep') || lowerInput.includes('insomnia') || lowerInput.includes('tired') || lowerInput.includes('exhausted')) {
-        response = `Sleep difficulties often connect to what's happening in our minds and bodies during the day. When you're lying awake, what thoughts tend to occupy your mind? Also, let's think about your evening routine - what does the hour before bed typically look like for you?`;
+      else if (userInfo.situations.includes('relationship')) {
+        response = `Relationships can be complex and challenging. When you mentioned "${userPhrase}", I can hear how important this is to you. What specifically about this situation is most difficult for you? And how do you typically respond when these challenges come up? Understanding your patterns can help us identify where change might be possible.`;
       }
-      else if (lowerInput.includes('family') || lowerInput.includes('parent') || lowerInput.includes('mother') || lowerInput.includes('father') || lowerInput.includes('sibling')) {
-        response = `Family relationships carry a lot of history and emotion. What you're describing sounds painful. In this family dynamic, what role do you typically find yourself playing? And what would you like to be different in how you relate to your family members?`;
+      else if (userInfo.situations.includes('family')) {
+        response = `Family relationships carry a lot of history and emotion. When you mentioned "${userPhrase}", I can hear how much this is affecting you. In this family dynamic, what role do you typically find yourself playing? And what would you like to be different in how you relate to your family members?`;
       }
-      else if (lowerInput.includes('stress') || lowerInput.includes('stressed') || lowerInput.includes('overwhelmed') || lowerInput.includes('pressure')) {
-        response = `Feeling overwhelmed is your mind's way of saying there's a lot to process. Let's break this down together. Of everything you're dealing with, what feels most urgent or important to address? Sometimes when we're stressed, we take on more responsibility than is truly ours to carry. What parts of this situation are actually within your control?`;
+      else if (userInfo.thoughts.includes('all-or-nothing')) {
+        response = `I notice you're using words like "always" or "never" when you mentioned "${userPhrase}". These absolute terms can make situations feel more extreme than they are. Let's examine this more carefully. Can you think of any exceptions to this pattern? Even one exception can help us see the situation more accurately.`;
       }
-      else if (lowerInput.includes('fail') || lowerInput.includes('failure') || lowerInput.includes('mistake') || lowerInput.includes('wrong')) {
-        response = `It sounds like you're being quite hard on yourself. In CBT, we call this kind of thinking "all-or-nothing" - seeing things as complete success or total failure. But life is rarely that black and white. What would a more balanced view of this situation look like? What did you learn from this experience?`;
+      else if (userInfo.thoughts.includes('should-statements')) {
+        response = `I notice you're using words like "should" or "must" when you mentioned "${userPhrase}". These often signal rigid rules we've created for ourselves. Where do you think this expectation comes from? And what would happen if you gave yourself permission to not meet this particular "should"? Sometimes our "shoulds" create unnecessary pressure.`;
       }
-      else if (lowerInput.includes('should') || lowerInput.includes('must') || lowerInput.includes('have to')) {
-        response = `I notice you're using words like "should" or "must" - these often signal rigid rules we've created for ourselves. Where do you think this expectation comes from? And what would happen if you gave yourself permission to not meet this particular "should"? Sometimes our "shoulds" create unnecessary pressure.`;
+      else if (userInfo.thoughts.includes('self-criticism')) {
+        response = `It sounds like you're being quite hard on yourself when you mentioned "${userPhrase}". In CBT, we call this kind of thinking "all-or-nothing" - seeing things as complete success or total failure. But life is rarely that black and white. What would a more balanced view of this situation look like? What did you learn from this experience?`;
       }
-      else if (lowerInput.includes('always') || lowerInput.includes('never') || lowerInput.includes('everyone') || lowerInput.includes('nobody')) {
-        response = `I'm hearing some absolute language - "always," "never," "everyone." These words can make situations feel more extreme than they are. Let's examine this more carefully. Can you think of any exceptions to this pattern? Even one exception can help us see the situation more accurately.`;
+      else if (userInfo.emotions.includes('fear')) {
+        response = `Thank you for sharing your fears with me. When you mentioned "${userPhrase}", I can hear how concerning this is for you. Fear about the future is something many people struggle with. Our minds try to prepare us for every possibility, which can be exhausting. What specifically about the future concerns you most? And what evidence do you have that supports or challenges this fear? Let's look at this together.`;
+      }
+      else if (userInfo.emotions.includes('shame')) {
+        response = `I appreciate you sharing something that feels difficult to talk about. When you mentioned "${userPhrase}", I can hear how vulnerable this makes you feel. Shame often makes us want to hide, but you're showing courage by bringing this into the light. What beliefs about yourself does this shame connect to? And where did you first learn these messages about yourself?`;
       }
       else if (lowerInput.includes('better') || lowerInput.includes('improving') || lowerInput.includes('progress') || lowerInput.includes('good')) {
-        response = `I'm glad to hear you're noticing some positive changes. That's meaningful progress. What do you think contributed to this improvement? Understanding what's working helps us build on these successes. How can you continue or expand on what's been helpful?`;
+        response = `I'm glad to hear you're noticing some positive changes. When you mentioned "${userPhrase}", that's meaningful progress. What do you think contributed to this improvement? Understanding what's working helps us build on these successes. How can you continue or expand on what's been helpful?`;
       }
       else if (lowerInput.includes('stuck') || lowerInput.includes('trapped') || lowerInput.includes('helpless') || lowerInput.includes('powerless')) {
-        response = `Feeling stuck is incredibly frustrating. But the fact that you're here, talking about it, shows you haven't given up. Let's explore what "stuck" means for you. What would "unstuck" look like? Even if you can't see the whole path forward, what might be one small step you could take?`;
+        response = `Feeling stuck is incredibly frustrating. When you mentioned "${userPhrase}", I can hear how trapped you feel. But the fact that you're here, talking about it, shows you haven't given up. Let's explore what "stuck" means for you. What would "unstuck" look like? Even if you can't see the whole path forward, what might be one small step you could take?`;
       }
       else if (lowerInput.includes('past') || lowerInput.includes('childhood') || lowerInput.includes('trauma') || lowerInput.includes('hurt')) {
-        response = `What you experienced in the past has shaped you, and it's important we honor that. While we can't change what happened, we can change how it affects you today. How do you notice your past experiences showing up in your current life? What patterns from the past might you be ready to release?`;
-      }
-      else if (lowerInput.includes('future') || lowerInput.includes('afraid') || lowerInput.includes('scared') || lowerInput.includes('fear')) {
-        response = `Fear about the future is something many people struggle with. Our minds try to prepare us for every possibility, which can be exhausting. What specifically about the future concerns you most? And what evidence do you have that supports or challenges this fear? Let's look at this together.`;
+        response = `What you experienced in the past has shaped you, and it's important we honor that. When you mentioned "${userPhrase}", I can hear how these past experiences continue to affect you. While we can't change what happened, we can change how it affects you today. How do you notice your past experiences showing up in your current life? What patterns from the past might you be ready to release?`;
       }
       else if (lowerInput.length < 20) {
-        response = `I want to make sure I fully understand what you're experiencing. Could you tell me more about that? What else is important for me to know about this situation?`;
+        response = `Thank you for sharing "${userPhrase}". I want to make sure I fully understand what you're experiencing. Could you tell me more about that? What else is important for me to know about this situation?`;
       }
       else {
+        // Default response that references the user's input
         const sessionFocus = topic.focus;
-        response = `Thank you for sharing that with me. I'm listening carefully to what you're saying. As we focus on ${sessionFocus} in this session, I'm curious about how your thoughts might be influencing what you're experiencing. What goes through your mind when you're in this situation? And how do those thoughts affect how you feel and what you do?`;
+        response = `Thank you for sharing "${userPhrase}" with me. I'm listening carefully to what you're saying. As we focus on ${sessionFocus} in this session, I'm curious about how your thoughts might be influencing what you're experiencing. What goes through your mind when you're in this situation? And how do those thoughts affect how you feel and what you do?`;
       }
 
+      // Add a reference to the session focus if we're approaching the end
       if (sessionInputCount >= 25 && sessionInputCount < 30) {
-        response += ` We're approaching the end of our session today, so let's make sure we capture the most important insights.`;
+        response += ` We're approaching the end of our session today, so let's make sure we capture the most important insights about ${topic.focus}.`;
       }
 
       return response;
@@ -880,7 +966,50 @@
       const sessionNum = currentUser.currentSession;
       const topic = sessionTopics[sessionNum - 1] || sessionTopics[0];
 
-      const summary = `In today's session, we explored ${topic.title}, focusing on ${topic.focus}. You shared important insights about your experiences and thoughts. Remember, change takes time and practice. Between now and our next session, I encourage you to notice the patterns we discussed and practice the strategies we explored. You're making meaningful progress in understanding yourself better.`;
+      // Extract key themes from the conversation
+      const extractThemes = () => {
+        const userMessages = conversationHistory.filter(m => m.role === 'user').map(m => m.content.toLowerCase());
+        
+        const themes = {
+          emotions: [],
+          situations: [],
+          insights: []
+        };
+        
+        // Simple keyword extraction
+        const emotionKeywords = ['anxious', 'depressed', 'angry', 'happy', 'sad', 'fear', 'worried', 'stressed'];
+        const situationKeywords = ['work', 'family', 'relationship', 'health', 'sleep', 'money'];
+        
+        for (const message of userMessages) {
+          for (const emotion of emotionKeywords) {
+            if (message.includes(emotion) && !themes.emotions.includes(emotion)) {
+              themes.emotions.push(emotion);
+            }
+          }
+          
+          for (const situation of situationKeywords) {
+            if (message.includes(situation) && !themes.situations.includes(situation)) {
+              themes.situations.push(situation);
+            }
+          }
+        }
+        
+        return themes;
+      };
+      
+      const themes = extractThemes();
+      
+      let summary = `In today's session, we explored ${topic.title}, focusing on ${topic.focus}. `;
+      
+      if (themes.emotions.length > 0) {
+        summary += `You shared feelings of ${themes.emotions.join(', ')}. `;
+      }
+      
+      if (themes.situations.length > 0) {
+        summary += `We discussed challenges related to ${themes.situations.join(', ')}. `;
+      }
+      
+      summary += `You shared important insights about your experiences and thoughts. Remember, change takes time and practice. Between now and our next session, I encourage you to notice the patterns we discussed and practice the strategies we explored. You're making meaningful progress in understanding yourself better.`;
 
       document.getElementById('summary-text').textContent = summary;
     }
